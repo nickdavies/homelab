@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app audiobookshelf
+spec:
+  interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 5
+  upgrade:
+    remediation:
+      retries: 5
+      strategy: rollback
+  values:
+    controllers:
+      audiobookshelf:
+        # SQLite on an RWO volume: never run two pods at once.
+        strategy: Recreate
+        pod:
+          securityContext:
+            # VolSync's default mover uid/gid, so backups and restores keep
+            # ownership.
+            runAsUser: 568
+            runAsGroup: 568
+            fsGroup: 568
+            fsGroupChangePolicy: OnRootMismatch
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        containers:
+          app:
+            image:
+              repository: ghcr.io/advplyr/audiobookshelf
+              tag: 2.38.0@sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3
+            env:
+              # The image defaults to 80, which a non-root user can't bind.
+              PORT: "8080"
+              TZ: ${TIMEZONE}
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthcheck
+                    port: &port 8080
+              readiness: *probe
+            # Placeholders until measured: a metadata scan or a transcode is
+            # the peak.
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+    service:
+      app:
+        controller: audiobookshelf
+        ports:
+          http:
+            port: *port
+    persistence:
+      # The database and ABS's settings (including the OpenID config), covers,
+      # and ABS's own daily database backups, all backed up by VolSync.
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /config
+            subPath: config
+          - path: /metadata
+            subPath: metadata
+      # Read-only: books are added on the NAS, not uploaded through the UI.
+      library:
+        existingClaim: audiobookshelf-library
+        globalMounts:
+          - path: /audiobooks
+            readOnly: true
+      # Transcode and image caches: rebuilt on demand, so kept out of backups.
+      cache:
+        type: emptyDir
+        globalMounts:
+          - path: /metadata/cache
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
