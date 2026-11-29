@@ -80,17 +80,24 @@ spec:
             subPath: config
           - path: /metadata
             subPath: metadata
-      # Read-only: books are added on the NAS, not uploaded through the UI.
+      # Writable so books can be uploaded through the UI. ABS can then also
+      # delete files from the NAS; the R2 history is the way back.
       library:
         existingClaim: audiobookshelf-library
         globalMounts:
           - path: /audiobooks
-            readOnly: true
       # Transcode and image caches: rebuilt on demand, so kept out of backups.
       cache:
         type: emptyDir
         globalMounts:
           - path: /metadata/cache
+      # Every UI upload is staged here before moving into the library. Off the
+      # 5Gi PVC so multi-GB uploads can't fill it or land in its backups.
+      upload-tmp:
+        type: emptyDir
+        sizeLimit: 20Gi
+        globalMounts:
+          - path: /metadata/tmp
       tmp:
         type: emptyDir
         globalMounts:
