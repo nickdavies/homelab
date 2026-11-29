@@ -88,7 +88,10 @@ spec:
       fsGroup: 568
       seccompProfile:
         type: RuntimeDefault
+    # Longer than the template: audiobooks are append-only, so extra snapshots
+    # cost almost nothing. What they keep is books deleted or rewritten through
+    # ABS, which can now write to the share.
     retain:
-      daily: 7
-      weekly: 1
-      monthly: 3
+      daily: 14
+      weekly: 8
+      monthly: 12
