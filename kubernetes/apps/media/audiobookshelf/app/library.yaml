@@ -79,10 +79,13 @@ spec:
     cacheCapacity: 4Gi
     cacheStorageClassName: openebs-hostpath
     cacheAccessModes: [ReadWriteOnce]
+    # Matches the template: media allows privileged movers, whose container
+    # runs as root, so runAsNonRoot: true stops it starting at all.
     moverSecurityContext:
-      runAsNonRoot: true
+      runAsNonRoot: false
       runAsUser: 568
       runAsGroup: 568
+      fsGroup: 568
       seccompProfile:
         type: RuntimeDefault
     retain:
