@@ -43,9 +43,20 @@ access_control:
       subject:
         - 'group:admin'
 
+definitions:
+  user_attributes:
+    # Audiobookshelf only accepts the literal group names admin, user and guest,
+    # and refuses a login that has none of them.
+    audiobookshelf_groups:
+      expression: '"admin" in groups ? ["admin"] : "household" in groups ? ["user"] : []'
+
 identity_providers:
   oidc:
     claims_policies:
+      audiobookshelf:
+        custom_claims:
+          audiobookshelf_groups:
+            attribute: 'audiobookshelf_groups'
       # Authelia serves most claims from the userinfo endpoint, but the
       # kube-apiserver and kubelogin only ever read the ID token. Without this
       # the groups claim never reaches Kubernetes and every OIDC login lands
@@ -78,6 +89,10 @@ identity_providers:
         rules:
           - policy: 'one_factor'
             subject: 'group:household'
+    # Audiobookshelf requests its group claim by name as a scope.
+    scopes:
+      audiobookshelf_groups:
+        claims: ['audiobookshelf_groups']
     cors:
       endpoints: ["authorization", "token", "revocation", "introspection"]
       allowed_origins_from_client_redirect_uris: true
@@ -167,6 +182,31 @@ identity_providers:
           - 'profile'
           - 'email'
           - 'groups'
+        response_types:
+          - 'code'
+        grant_types:
+          - 'authorization_code'
+        userinfo_signed_response_alg: 'none'
+        token_endpoint_auth_method: 'client_secret_basic'
+      # Web and phone logins both redirect to ABS's server, which exchanges the
+      # code; ABS then sends the phone app on to audiobookshelf://oauth itself.
+      # ABS sets each user's role from audiobookshelf_groups on every login.
+      - client_id: 'audiobookshelf'
+        client_name: 'Audiobookshelf'
+        client_secret: "${AUDIOBOOKSHELF_OAUTH_CLIENT_SECRET_HASH}"
+        public: false
+        authorization_policy: 'household'
+        claims_policy: 'audiobookshelf'
+        require_pkce: true
+        pkce_challenge_method: 'S256'
+        redirect_uris:
+          - 'https://audiobooks.internal.${SECRET_DOMAIN}/auth/openid/callback'
+          - 'https://audiobooks.internal.${SECRET_DOMAIN}/auth/openid/mobile-redirect'
+        scopes:
+          - 'openid'
+          - 'profile'
+          - 'email'
+          - 'audiobookshelf_groups'
         response_types:
           - 'code'
         grant_types:

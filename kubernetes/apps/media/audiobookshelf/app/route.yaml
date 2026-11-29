@@ -1,0 +1,20 @@
+---
+# No Authelia SecurityPolicy: the phone apps call the API directly and can't
+# follow a forward-auth redirect. ABS's own OpenID login goes through
+# Authelia's audiobookshelf client instead. Internal gateway only; away from
+# home the phones use Tailscale.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: audiobookshelf
+spec:
+  hostnames:
+    - "audiobooks.internal.${SECRET_DOMAIN}"
+  parentRefs:
+    - name: internal
+      namespace: network
+  rules:
+    - backendRefs:
+        - kind: Service
+          name: audiobookshelf
+          port: 8080

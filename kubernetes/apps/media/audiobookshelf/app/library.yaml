@@ -1,0 +1,91 @@
+---
+# The audiobook files. A static PV rather than an inline nfs: volume because
+# VolSync can only back up a PVC. Capacity is nominal; NFS doesn't enforce it.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: audiobookshelf-library
+spec:
+  capacity:
+    storage: 500Gi
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: media
+    name: audiobookshelf-library
+  nfs:
+    server: ${SECRET_NFS_DOMAIN}
+    path: /volume1/k8s/audiobooks
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: audiobookshelf-library
+spec:
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 500Gi
+  storageClassName: ""
+  volumeName: audiobookshelf-library
+---
+# The library's offsite copy. Nothing else backs up the NAS, and the template's
+# ReplicationSources only cover the ${APP} claim. Its own restic repository, so
+# its retention never prunes the app's snapshots. R2 only: a Garage copy would
+# sit on the same NAS as the files.
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/external-secrets.io/externalsecret_v1beta1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: audiobookshelf-library-volsync-r2
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: audiobookshelf-library-volsync-r2-secret
+    template:
+      engineVersion: v2
+      data:
+        RESTIC_REPOSITORY: "{{ .REPOSITORY_TEMPLATE }}/audiobookshelf-library"
+        RESTIC_PASSWORD: "{{ .RESTIC_PASSWORD }}"
+        AWS_ACCESS_KEY_ID: "{{ .AWS_ACCESS_KEY_ID }}"
+        AWS_SECRET_ACCESS_KEY: "{{ .AWS_SECRET_ACCESS_KEY }}"
+  dataFrom:
+    - extract:
+        key: cloudflare-r2
+    - extract:
+        key: volsync-r2-template
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/volsync.backube/replicationsource_v1alpha1.json
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationSource
+metadata:
+  name: audiobookshelf-library-r2
+spec:
+  sourcePVC: audiobookshelf-library
+  trigger:
+    # An hour after the template's 00:30 run of the app volume.
+    schedule: "30 1 * * *"
+  restic:
+    # NFS has no snapshots: read the share in place. Audiobooks are written
+    # once, so a file being copied in mid-run is the only inconsistency.
+    copyMethod: Direct
+    pruneIntervalDays: 7
+    # See templates/volsync/README.md "Stale locks"
+    unlock: "2026-11-11"
+    repository: audiobookshelf-library-volsync-r2-secret
+    cacheCapacity: 4Gi
+    cacheStorageClassName: openebs-hostpath
+    cacheAccessModes: [ReadWriteOnce]
+    moverSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 568
+      runAsGroup: 568
+      seccompProfile:
+        type: RuntimeDefault
+    retain:
+      daily: 7
+      weekly: 1
+      monthly: 3

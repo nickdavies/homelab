@@ -1,0 +1,28 @@
+# Only the internal gateway's Envoy may reach Audiobookshelf.
+#
+# Ingress only: metadata matching fetches from the internet, and the OpenID
+# login reaches Authelia through the gateway. The NFS library is mounted by the
+# kubelet, and kubelet probes come from the node; a NetworkPolicy blocks
+# neither.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: audiobookshelf
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: audiobookshelf
+      app.kubernetes.io/controller: audiobookshelf
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: network
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: internal
+              gateway.envoyproxy.io/owning-gateway-namespace: network
+      ports:
+        - protocol: TCP
+          port: 8080
