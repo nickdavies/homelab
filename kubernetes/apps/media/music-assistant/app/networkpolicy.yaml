@@ -5,9 +5,10 @@
 #
 # Ingress: only the internal gateway's Envoy.
 #
-# Egress: DNS, and TCP to public addresses on any port (Spotify, metadata
-# sources, internet radio on whatever port a station uses). Nothing private
-# over eth0: no NAS, kubelets or API server.
+# Egress: DNS, Audiobookshelf (its sources), and TCP to public addresses on
+# any port (Spotify, metadata sources, internet radio on whatever port a
+# station uses). Nothing else private over eth0: no NAS, kubelets or API
+# server.
 #
 # No UDP to the internet: Remote Access relays the API over WebRTC, whose data
 # channel needs UDP to the STUN servers and the peer in its basic mode. With
@@ -48,6 +49,13 @@ spec:
       ports:
         - { port: 53, protocol: UDP }
         - { port: 53, protocol: TCP }
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: audiobookshelf
+              app.kubernetes.io/controller: audiobookshelf
+      ports:
+        - { port: 8080, protocol: TCP }
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

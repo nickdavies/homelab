@@ -1,4 +1,6 @@
-# Only the internal gateway's Envoy may reach Audiobookshelf.
+# Only the internal gateway's Envoy and Music Assistant (its Audiobookshelf
+# sources, which stream books and sync progress over the API) may reach
+# Audiobookshelf.
 #
 # Ingress only: metadata matching fetches from the internet, and the OpenID
 # login reaches Authelia through the gateway. The NFS library is mounted by the
@@ -23,6 +25,10 @@ spec:
             matchLabels:
               gateway.envoyproxy.io/owning-gateway-name: internal
               gateway.envoyproxy.io/owning-gateway-namespace: network
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: music-assistant
+              app.kubernetes.io/controller: music-assistant
       ports:
         - protocol: TCP
           port: 8080
