@@ -19,6 +19,13 @@ spec:
     - feature: network.device
       matchExpressions:
         name: {op: In, value: ["eth0"]}
+  - name: multus.lan
+    labels:
+      multus.feature.node.kubernetes.io/lan: "true"
+    matchFeatures:
+    - feature: network.virtual
+      matchExpressions:
+        name: {op: In, value: ["eth0.1"]}
   - name: multus.iot
     labels:
       multus.feature.node.kubernetes.io/iot: "true"

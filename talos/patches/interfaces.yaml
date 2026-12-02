@@ -20,6 +20,11 @@ machine:
         # reach the node, without passing the router. Pods that need a VLAN
         # attach to it with their own address.
         vlans:
+          # LAN: UniFi's Default network (192.168.1.0/24), where the phones
+          # and PCs are.
+          - vlanId: 1
+            mtu: 1500
+            dhcp: false
           # IoT
           - vlanId: 20
             mtu: 1500
