@@ -5,9 +5,8 @@ kind: Terraform
 metadata:
   name: unifi
 spec:
-  # Plans only, until the first plan is confirmed to adopt the existing port
-  # forwards without changing them. Then this becomes `auto`.
-  approvePlan: ""
+  # Merging to homelab-network's main is the approval.
+  approvePlan: auto
   storeReadablePlan: human
   # Also how often drift (edits in the UniFi UI) gets reverted.
   interval: 30m
