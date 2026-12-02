@@ -1,0 +1,46 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tofu-controller
+  namespace: homelab-network
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: tofu-controller
+    namespace: flux-system
+  install:
+    # CreateReplace, not Create: an upgrade that kept old CRDs would silently
+    # drop new Terraform fields.
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    # Only Terraform objects, sources and Secrets in this namespace. The
+    # controller's cache follows (cmd/manager/main.go), so rbac.yaml can be a
+    # namespaced Role instead of the chart's ClusterRoles, which read and
+    # write Secrets cluster-wide.
+    watchAllNamespaces: false
+    allowCrossNamespaceRefs: false
+    rbac:
+      create: false
+    runner:
+      serviceAccount:
+        allowedNamespaces: [homelab-network]
+    # Otherwise the chart adds an OCIRepository of AWS modules.
+    awsPackage:
+      install: false
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi

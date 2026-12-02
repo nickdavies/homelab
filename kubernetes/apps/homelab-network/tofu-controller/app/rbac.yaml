@@ -1,0 +1,87 @@
+---
+# Replaces the chart's rbac.yaml (rbac.create: false) with the same rules,
+# namespaced. The chart's ClusterRoles let the controller read and write every
+# Secret and Pod in the cluster; with watchAllNamespaces: false it only ever
+# touches this namespace. Rules are the union of the chart's
+# tofu-leader-election-role, tofu-cluster-reconciler-role and
+# tofu-manager-role (tofu-controller 0.17.0).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tofu-controller
+  namespace: homelab-network
+rules:
+  - apiGroups: [infra.contrib.fluxcd.io]
+    resources: [terraforms]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [infra.contrib.fluxcd.io]
+    resources: [terraforms/status]
+    verbs: [get, update, patch]
+  - apiGroups: [infra.contrib.fluxcd.io]
+    resources: [terraforms/finalizers]
+    verbs: [get, create, update, patch, delete]
+  # Every source kind is watched even though only GitRepository is used: the
+  # controller starts an informer per kind.
+  - apiGroups: [source.toolkit.fluxcd.io]
+    resources: [buckets, externalartifacts, gitrepositories, ocirepositories]
+    verbs: [get, list, watch]
+  - apiGroups: [source.toolkit.fluxcd.io]
+    resources: [buckets/status, externalartifacts/status, gitrepositories/status, ocirepositories/status]
+    verbs: [get]
+  # Runner pods, their mTLS Secrets, and stored plans.
+  - apiGroups: [""]
+    resources: [pods, configmaps, secrets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [configmaps/status]
+    verbs: [get, update, patch]
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tofu-controller
+  namespace: homelab-network
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tofu-controller
+subjects:
+  - kind: ServiceAccount
+    name: tofu-controller
+    namespace: homelab-network
+---
+# The chart's tf-runner-role minus leases: the runner stores plans and outputs
+# in ConfigMaps and Secrets, and leases only lock the kubernetes state backend,
+# which isn't used (unifi/app/terraform.yaml keeps state on a volume).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tf-runner
+  namespace: homelab-network
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, secrets]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tf-runner
+  namespace: homelab-network
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tf-runner
+subjects:
+  - kind: ServiceAccount
+    name: tf-runner
+    namespace: homelab-network
