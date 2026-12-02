@@ -3,7 +3,8 @@
 # see. net1 carries only its own subnet: the default route is eth0, so all
 # internet traffic passes the egress rules below.
 #
-# Ingress: only the internal gateway's Envoy.
+# Ingress: the internal gateway's Envoy, and Home Assistant's Music Assistant
+# integration, which holds a websocket to the API from the pod network.
 #
 # Egress: DNS, Audiobookshelf (its sources), and TCP to public addresses on
 # any port (Spotify, metadata sources, internet radio on whatever port a
@@ -35,6 +36,12 @@ spec:
             matchLabels:
               gateway.envoyproxy.io/owning-gateway-name: internal
               gateway.envoyproxy.io/owning-gateway-namespace: network
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: automation
+          podSelector:
+            matchLabels:
+              app: homeassistant
       ports:
         - protocol: TCP
           port: 8095
