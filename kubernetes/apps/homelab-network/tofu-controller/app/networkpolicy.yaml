@@ -1,0 +1,62 @@
+---
+#   egress  6443   kube-apiserver (node IPs after DNAT)
+#           9090   source-controller artifacts and notification-controller
+#                  events, both in flux-system
+#           30000  runner pods' gRPC server, dialled by pod IP
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tofu-controller
+  namespace: homelab-network
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: tofu-controller
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - ipBlock: { cidr: 192.168.254.0/24 }
+      ports:
+        - { port: 6443, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: flux-system
+          podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [source-controller, notification-controller]
+      ports:
+        - { port: 9090, protocol: TCP }
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: tf-runner
+      ports:
+        - { port: 30000, protocol: TCP }
+---
+# Flux's own policies (FluxInstance networkPolicy: true) admit traffic to
+# source-controller only from inside flux-system. tofu-controller downloads
+# the homelab-network artifact from it like kustomize-controller does.
+# Policies are additive, so this only widens source-controller's ingress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-tofu-controller-artifacts
+  namespace: flux-system
+spec:
+  podSelector:
+    matchLabels:
+      app: source-controller
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homelab-network
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: tofu-controller
+      ports:
+        - { port: 9090, protocol: TCP }

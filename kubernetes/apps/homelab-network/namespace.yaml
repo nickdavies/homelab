@@ -1,0 +1,54 @@
+---
+# tofu-controller and the runner pods that apply the private homelab-network
+# repo to the UniFi gateway. The UDM admin credentials live here, and the
+# controller and runner can read every Secret in the namespace, so keep it to
+# them alone.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: homelab-network
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# Pods get an API token only if their spec asks for one.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  namespace: homelab-network
+automountServiceAccountToken: false
+---
+# Enforced by kube-network-policies (Talos flannel sidecar). Every pod type
+# here has its own allow policy next to its manifests.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: homelab-network
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: homelab-network
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }

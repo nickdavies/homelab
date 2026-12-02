@@ -11,4 +11,5 @@ resources:
   - reloader.yaml
   - rook-ceph.yaml
   - rook-ceph-cluster.yaml
+  - tofu-controller.yaml
   - tuppr.yaml
