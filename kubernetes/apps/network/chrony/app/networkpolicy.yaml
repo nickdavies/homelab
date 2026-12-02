@@ -1,0 +1,25 @@
+---
+# chrony serves NTP to the NoT VLAN on its LoadBalancer IP. It reads the node's
+# clock and opens no connections, so egress is denied outright.
+#
+#   ingress  123/udp  192.168.30.0/24 (NoT)
+#
+# The Service's externalTrafficPolicy: Local is what keeps NoT source
+# addresses intact; with Cluster they'd arrive SNATed to a node and miss this
+# ipBlock.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chrony
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: chrony
+      app.kubernetes.io/controller: chrony
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 192.168.30.0/24
+      ports:
+        - { port: 123, protocol: UDP }
