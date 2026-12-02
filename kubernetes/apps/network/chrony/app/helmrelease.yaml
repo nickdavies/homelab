@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: chrony
+spec:
+  interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+      strategy: rollback
+  uninstall:
+    keepHistory: false
+  # NTP for the NoT VLAN, which has no internet. The router sends NoT udp/123
+  # here whatever server a device asks for, so devices with hardcoded pools
+  # still get time and NTP can't be used to get data out.
+  values:
+    controllers:
+      chrony:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: docker.io/dockurr/chrony
+              tag: 4.9@sha256:f584829f268b26b26b351000b60aa7c3507933873b6a6d77ffe9dcabcfdc7025
+            command: ["/usr/sbin/chronyd"]
+            # -x: never touch the system clock (the node's, owned by Talos).
+            # -U -u chrony: run as the image's chrony user without root.
+            args: ["-d", "-x", "-U", "-u", "chrony", "-f", "/etc/chrony/chrony.conf"]
+            # The chart's default probes are TCP and NTP is UDP-only.
+            probes:
+              liveness:
+                enabled: false
+              readiness:
+                enabled: false
+              startup:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 5m
+              limits:
+                memory: 32Mi
+        pod:
+          securityContext:
+            # The image's chrony user. chronyd chowns its socket directory to
+            # it, which only works when it already is that user.
+            runAsUser: 100
+            runAsGroup: 101
+            runAsNonRoot: true
+            # Talos's kubelet doesn't default it, and this pod is reachable
+            # from NoT.
+            seccompProfile: { type: RuntimeDefault }
+            # Bind :123 without NET_BIND_SERVICE.
+            sysctls:
+              - name: net.ipv4.ip_unprivileged_port_start
+                value: "0"
+    service:
+      app:
+        controller: chrony
+        type: LoadBalancer
+        loadBalancerIP: 192.168.254.204
+        # Keeps the client's source address for the NetworkPolicy and chrony's
+        # allow line.
+        externalTrafficPolicy: Local
+        ports:
+          ntp:
+            port: 123
+            protocol: UDP
+    persistence:
+      config:
+        type: configMap
+        name: chrony-configmap
+        globalMounts:
+          - path: /etc/chrony/chrony.conf
+            subPath: chrony.conf
+            readOnly: true
+      run:
+        type: emptyDir
+        globalMounts:
+          - path: /run/chrony
