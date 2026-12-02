@@ -1,0 +1,41 @@
+---
+# Applies the private homelab-network repo (UniFi zones, firewall policies,
+# NAT, port forwards) through tofu-controller. No wait: a Terraform object
+# holding a plan for approval isn't Ready, and that's not a failed deploy.
+# yaml-language-server: $schema=https://lds-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app unifi-config
+  namespace: flux-system
+spec:
+  targetNamespace: homelab-network
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: tofu-controller # the Terraform CRD
+    - name: volsync # the state PVC's dataSourceRef needs the VolSync CRDs
+  path: ./kubernetes/apps/homelab-network/unifi/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  wait: false
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  postBuild:
+    substitute:
+      APP: unifi-tfstate
+      VOLSYNC_CAPACITY: 1Gi
+      # Branch Planner's plan pods copy the runner's volumes, so they may
+      # mount the state while an apply runner has it: CephFS, ReadWriteMany.
+      VOLSYNC_STORAGECLASS: ceph-filesystem
+      VOLSYNC_ACCESSMODES: ReadWriteMany
+      VOLSYNC_SNAPSHOTCLASS: csi-ceph-filesystem
+      # The runner image's user (runner-base.Dockerfile: USER 65532:65532),
+      # so restored state stays writable by it.
+      VOLSYNC_PUID: "65532"
+      VOLSYNC_PGID: "65532"
+      VOLSYNC_RUNASNONROOT: "true"

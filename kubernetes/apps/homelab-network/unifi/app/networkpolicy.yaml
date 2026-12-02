@@ -1,0 +1,79 @@
+---
+# Runner pods run OpenTofu and the UniFi provider against the gateway.
+#
+#   ingress 30000  tofu-controller's gRPC client
+#   egress  443    the UDM (192.168.254.1), and the public internet, where
+#                  `tofu init` downloads the provider (registry.opentofu.org,
+#                  then GitHub release assets)
+#           6443   kube-apiserver, for stored plans and the mTLS Secret
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tf-runner
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: tf-runner
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: tofu-controller
+      ports:
+        - { port: 30000, protocol: TCP }
+  egress:
+    - to:
+        - ipBlock: { cidr: 192.168.254.1/32 }
+      ports:
+        - { port: 443, protocol: TCP }
+    - to:
+        - ipBlock: { cidr: 192.168.254.0/24 }
+      ports:
+        - { port: 6443, protocol: TCP }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 127.0.0.0/8
+      ports:
+        - { port: 443, protocol: TCP }
+---
+# VolSync backup/restore movers for the state volume: restic to in-cluster
+# Garage and to R2.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: volsync-movers
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/created-by: volsync
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: storage
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: garage
+      ports:
+        - { port: 3900, protocol: TCP }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 127.0.0.0/8
+      ports:
+        - { port: 443, protocol: TCP }

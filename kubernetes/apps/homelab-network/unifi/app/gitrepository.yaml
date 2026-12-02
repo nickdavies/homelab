@@ -1,0 +1,37 @@
+---
+# Lives here rather than in flux/repositories/private: tofu-controller runs
+# with allowCrossNamespaceRefs: false, so the source must share the Terraform
+# object's namespace.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: deploy-key-homelab-network
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: deploy-key-homelab-network
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: deploy_key_homelab_network
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/gitrepository_v1.json
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: homelab-network
+spec:
+  interval: 5m0s
+  provider: generic
+  url: ssh://git@github.com/nickdavies/homelab-network.git
+  ref:
+    branch: main
+  secretRef:
+    name: deploy-key-homelab-network
+  # The runner needs only the OpenTofu root.
+  ignore: |
+    /*
+    !/terraform/

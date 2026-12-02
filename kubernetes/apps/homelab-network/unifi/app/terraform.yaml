@@ -1,0 +1,42 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/infra.contrib.fluxcd.io/terraform_v1alpha2.json
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: unifi
+spec:
+  # Plans only, until the first plan is confirmed to adopt the existing port
+  # forwards without changing them. Then this becomes `auto`.
+  approvePlan: ""
+  storeReadablePlan: human
+  # Also how often drift (edits in the UniFi UI) gets reverted.
+  interval: 30m
+  path: ./terraform
+  sourceRef:
+    kind: GitRepository
+    name: homelab-network
+  # Never the default: deleting this object must not delete the firewall.
+  destroyResourcesOnDeletion: false
+  backendConfig:
+    customConfiguration: |
+      backend "local" {
+        path = "/state/terraform.tfstate"
+      }
+  runnerPodTemplate:
+    spec:
+      env:
+        - name: UNIFI_API
+          value: https://192.168.254.1
+        # The UDM serves a self-signed certificate.
+        - name: UNIFI_INSECURE
+          value: "true"
+      envFrom:
+        - secretRef:
+            name: unifi-credentials
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: unifi-tfstate
+      volumeMounts:
+        - name: state
+          mountPath: /state

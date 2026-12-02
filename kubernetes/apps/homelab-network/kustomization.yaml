@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - ./namespace.yaml
   - ./tofu-controller/ks.yaml
+  - ./unifi/ks.yaml
