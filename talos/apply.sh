@@ -51,7 +51,11 @@ APPLY=(talosctl apply -f "$FILE" -e "$NODE_IP" -n "$NODE_IP" "${DRY_RUN[@]}")
 # TALOS_APPLY_AMBIENT=1 uses the credential $TALOSCONFIG already holds, from
 # `talos-session use admin`, so a batch of nodes costs no 1Password unlock per
 # run. Without it, each run mints its own short-lived admin credential.
-if [ "${TALOS_APPLY_AMBIENT:-}" = 1 ]; then
-    exec "${APPLY[@]}"
+if [ "${TALOS_APPLY_AMBIENT:-}" != 1 ]; then
+    APPLY=(talos-session exec admin -- "${APPLY[@]}")
 fi
-exec talos-session exec admin -- "${APPLY[@]}"
+
+# The dry-run diff is the whole config, secrets included; see redact-secrets.sed
+# for what it masks and what it misses. talosctl prints it on stderr. pipefail
+# keeps talosctl's exit status.
+"${APPLY[@]}" 2>&1 | sed -u -E -f redact-secrets.sed

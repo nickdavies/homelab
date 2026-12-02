@@ -85,13 +85,18 @@ control-plane config embeds the cluster CA private keys.
 For a node already in the cluster, review the diff, then apply:
 
 ```
-./apply.sh k8s-node-1           # dry run: prints the config diff
+./apply.sh k8s-node-1           # dry run: prints the config diff, secrets masked
 ./apply.sh k8s-node-1 --apply
 ```
 
 `apply.sh` takes only the node name and derives both the rendered file and the
 node's IP from it, so a node can't be sent another node's config. Don't call
 `talosctl apply` by hand for cluster nodes.
+
+The dry-run diff covers the whole config, so its context lines carry keys and
+tokens next to any edit. `apply.sh` pipes talosctl's output through
+`redact-secrets.sed`, which masks known secret keys and PEM/base64 bodies. It's
+a denylist: a secret under a key it doesn't list still prints.
 
 Each run mints its own admin credential, so one 1Password unlock per run. For
 a batch of nodes, mint one ambient admin credential (2h) and reuse it:
