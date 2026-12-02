@@ -1,0 +1,62 @@
+# Scope: eth0 only. Players, Sendspin clients and the apps on the LAN reach
+# Music Assistant on its macvlan address (net1), which NetworkPolicy doesn't
+# see. net1 carries only its own subnet: the default route is eth0, so all
+# internet traffic passes the egress rules below.
+#
+# Ingress: only the internal gateway's Envoy.
+#
+# Egress: DNS, and TCP to public addresses on any port (Spotify, metadata
+# sources, internet radio on whatever port a station uses). Nothing private
+# over eth0: no NAS, kubelets or API server.
+#
+# No UDP to the internet: Remote Access relays the API over WebRTC, whose data
+# channel needs UDP to the STUN servers and the peer in its basic mode. With
+# UDP blocked, Remote Access carries nothing even if it is switched on
+# (pin-settings.py keeps it off). Its signaling connection is TCP 443 and
+# still gets out; the TURN-over-TCP path exists only through Home Assistant
+# Cloud.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: music-assistant
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: music-assistant
+      app.kubernetes.io/controller: music-assistant
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: network
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: internal
+              gateway.envoyproxy.io/owning-gateway-namespace: network
+      ports:
+        - protocol: TCP
+          port: 8095
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 127.0.0.0/8
+      ports:
+        - protocol: TCP

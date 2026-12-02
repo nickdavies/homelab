@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app music-assistant
+spec:
+  interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 5
+  upgrade:
+    remediation:
+      retries: 5
+      strategy: rollback
+  values:
+    controllers:
+      music-assistant:
+        annotations:
+          # A change to pin-settings.py restarts the pod, which applies it.
+          reloader.stakater.com/auto: "true"
+        # SQLite on an RWO volume, and a static LAN address a second pod
+        # can't also hold: never run two pods at once.
+        strategy: Recreate
+        defaultContainerOptions:
+          image:
+            repository: ghcr.io/music-assistant/server
+            tag: 2.10.15@sha256:cb79972cb4b0ee5bc34430fdfc068d0b28cf839922a5999cb8e22166c9a56cb8
+          env:
+            # The image has no user for 568, so HOME would be / on a
+            # read-only root.
+            HOME: /data
+            TZ: ${TIMEZONE}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+        initContainers:
+          pin-settings:
+            command: [python3, /opt/pin-settings/pin-settings.py]
+            env:
+              # net1's address below.
+              PUBLISH_IP: 192.168.1.50
+              BASE_URL: https://music.internal.${SECRET_DOMAIN}
+        containers:
+          app:
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /info
+                    port: &port 8095
+              readiness: *probe
+            # Placeholders until measured: each stream runs its own ffmpeg.
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+        pod:
+          # Players, Spotify Connect and Sendspin all find each other by mDNS,
+          # which doesn't cross the pod network. So Music Assistant has its own
+          # address on the LAN (net1), where the phones and PCs are, and
+          # announces itself there. Outside the LAN's DHCP pool (.100-.200).
+          #
+          # NetworkPolicy never sees net1. Anything on the LAN can reach every
+          # port Music Assistant listens on; its own login guards the API.
+          annotations:
+            k8s.v1.cni.cncf.io/networks: |
+              [
+                {"name": "multus-lan", "namespace": "network", "interface": "net1", "ips": ["192.168.1.50/24"]}
+              ]
+          # Only nodes where the multus-lan macvlan can attach (NFD rule
+          # kube-system/multus-networks).
+          nodeSelector:
+            multus.feature.node.kubernetes.io/lan: "true"
+          securityContext:
+            # VolSync's default mover uid/gid, so backups and restores keep
+            # ownership.
+            runAsUser: 568
+            runAsGroup: 568
+            fsGroup: 568
+            fsGroupChangePolicy: OnRootMismatch
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+    service:
+      app:
+        controller: music-assistant
+        ports:
+          http:
+            port: *port
+    persistence:
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /data
+      pin-settings:
+        type: configMap
+        name: music-assistant-pin-settings
+        globalMounts:
+          - path: /opt/pin-settings
+            readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
