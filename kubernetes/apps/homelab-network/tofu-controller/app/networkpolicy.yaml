@@ -1,7 +1,6 @@
 ---
 #   egress  6443   kube-apiserver (node IPs after DNAT)
-#           9090   source-controller artifacts and notification-controller
-#                  events, both in flux-system
+#           9090   source-controller artifacts, in flux-system
 #           30000  runner pods' gRPC server, dialled by pod IP
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -23,10 +22,8 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: flux-system
           podSelector:
-            matchExpressions:
-              - key: app
-                operator: In
-                values: [source-controller, notification-controller]
+            matchLabels:
+              app: source-controller
       ports:
         - { port: 9090, protocol: TCP }
     - to:

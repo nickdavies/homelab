@@ -35,6 +35,10 @@ spec:
     runner:
       serviceAccount:
         allowedNamespaces: [homelab-network]
+    # Off: the cluster has no Flux Alerts to route them to, and Flux's
+    # network policies admit only same-namespace traffic to
+    # notification-controller's event port. Kubernetes Events still record.
+    eventsAddress: ""
     # Otherwise the chart adds an OCIRepository of AWS modules.
     awsPackage:
       install: false
