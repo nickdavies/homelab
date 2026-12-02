@@ -46,5 +46,12 @@ if ! grep -qx "hostname: $NODE" "$FILE"; then
     exit 1
 fi
 
-exec talos-session exec admin -- \
-    talosctl apply -f "$FILE" -e "$NODE_IP" -n "$NODE_IP" "${DRY_RUN[@]}"
+APPLY=(talosctl apply -f "$FILE" -e "$NODE_IP" -n "$NODE_IP" "${DRY_RUN[@]}")
+
+# TALOS_APPLY_AMBIENT=1 uses the credential $TALOSCONFIG already holds, from
+# `talos-session use admin`, so a batch of nodes costs no 1Password unlock per
+# run. Without it, each run mints its own short-lived admin credential.
+if [ "${TALOS_APPLY_AMBIENT:-}" = 1 ]; then
+    exec "${APPLY[@]}"
+fi
+exec talos-session exec admin -- "${APPLY[@]}"

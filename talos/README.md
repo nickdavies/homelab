@@ -93,6 +93,15 @@ For a node already in the cluster, review the diff, then apply:
 node's IP from it, so a node can't be sent another node's config. Don't call
 `talosctl apply` by hand for cluster nodes.
 
+Each run mints its own admin credential, so one 1Password unlock per run. For
+a batch of nodes, mint one ambient admin credential (2h) and reuse it:
+
+```
+talos-session use admin
+TALOS_APPLY_AMBIENT=1 ./apply.sh k8s-node-1
+TALOS_APPLY_AMBIENT=1 ./apply.sh k8s-node-1 --apply
+```
+
 For a node in maintenance mode, which has no credential to authenticate
 against yet:
 
