@@ -38,7 +38,7 @@ spec:
             statusCode: 302
             path:
               type: ReplaceFullPath
-              replaceFullPath: /room/VrngZixkW52niRGCK6idZQ # PRIMARY: veloci-dec-v1
+              replaceFullPath: /room/jnLhIgFmVSO-621g_6nCEQ # PRIMARY: veloci-dec-v2
     - matches:
         - path: {type: PathPrefix, value: /tracker/}
         - path: {type: PathPrefix, value: /generic_tracker/}
