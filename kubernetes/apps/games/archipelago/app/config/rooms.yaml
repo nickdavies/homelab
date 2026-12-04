@@ -7,9 +7,8 @@
 #       zip: <file under /volume1/k8s/archipelago/seeds>
 #       port: <38281-38290>
 rooms:
-  # 11-player techies run. Custom games (Hades, KSP1,
-  # RE3Remake, TP Dusklight, RaC2, MZM) are carried in the seed's
-  # datapackage.
-  techies-nov-v1:
-    zip: techies-nov-v1/AP_71395552903007739264.zip
+  # 14-player veloci run. Custom games (Ori and the Blind Forest,
+  # Slay the Spire, TOEM) are carried in the seed's datapackage.
+  veloci-dec-v1:
+    zip: veloci-dec-v1/AP_95751372101099060242.zip
     port: 38281
