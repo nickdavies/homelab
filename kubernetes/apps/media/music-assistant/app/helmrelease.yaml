@@ -44,42 +44,9 @@ spec:
           pin-settings:
             command: [python3, /opt/pin-settings/pin-settings.py]
             env:
-              # net2's address below. Music Assistant has one publish
-              # address, and the speakers can't initiate out of NoT. The LAN
-              # (net1) may initiate into NoT, so its HTTP-pull players can
-              # still fetch from here.
-              PUBLISH_IP: 192.168.30.52
+              # net1's address below.
+              PUBLISH_IP: 192.168.1.50
               BASE_URL: https://music.internal.${SECRET_DOMAIN}
-          # NetworkPolicy never sees net2. Drop every connection a NoT device
-          # opens to the pod except the speakers' audio and Sonos queue
-          # fetches (streams server, 8097) and mDNS, which answers by
-          # multicast and so never matches a connection. Replies to Music
-          # Assistant's own connections (Sonos websockets, 1443) pass. inet
-          # covers IPv6 too: net2 gets a link-local address.
-          net2-guard:
-            image:
-              repository: registry.k8s.io/build-image/distroless-iptables
-              tag: v0.11.3@sha256:59e36fe0907c035386bde9c9030ba5eeacb3c3eb7c1a8aade9ccaa9e3856b146
-            command: ["/usr/bin/sh", "-euc"]
-            args:
-              - |
-                nft -f - <<EOF
-                table inet net2-guard {
-                  chain input {
-                    type filter hook input priority filter; policy accept;
-                    iifname "net2" ct state established,related accept
-                    iifname "net2" tcp dport 8097 accept
-                    iifname "net2" udp dport 5353 accept
-                    iifname "net2" drop
-                  }
-                }
-                EOF
-            securityContext:
-              runAsUser: 0
-              runAsNonRoot: false
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities: { drop: ["ALL"], add: ["NET_ADMIN"] }
         containers:
           app:
             probes:
@@ -106,21 +73,15 @@ spec:
           #
           # NetworkPolicy never sees net1. Anything on the LAN can reach every
           # port Music Assistant listens on; its own login guards the API.
-          #
-          # The speakers live on NoT (net2), which they can't initiate out
-          # of, so Music Assistant joins it too. Static NoT pod addresses run
-          # from .50 up.
           annotations:
             k8s.v1.cni.cncf.io/networks: |
               [
-                {"name": "multus-lan", "namespace": "network", "interface": "net1", "ips": ["192.168.1.50/24"]},
-                {"name": "multus-not", "namespace": "network", "interface": "net2", "ips": ["192.168.30.52/24"]}
+                {"name": "multus-lan", "namespace": "network", "interface": "net1", "ips": ["192.168.1.50/24"]}
               ]
-          # Only nodes where both macvlans can attach (NFD rule
+          # Only nodes where the multus-lan macvlan can attach (NFD rule
           # kube-system/multus-networks).
           nodeSelector:
             multus.feature.node.kubernetes.io/lan: "true"
-            multus.feature.node.kubernetes.io/not: "true"
           securityContext:
             # VolSync's default mover uid/gid, so backups and restores keep
             # ownership.
