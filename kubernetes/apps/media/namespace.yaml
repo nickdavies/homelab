@@ -9,6 +9,11 @@ metadata:
   labels:
     internal-gateway-access: "true"
     external-gateway-access: "true"
+    # music-assistant's net2-guard init container needs NET_ADMIN to filter
+    # inbound on its NoT macvlan, which NetworkPolicy doesn't see.
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged
 ---
 # Pods get an API token only if their spec asks for one.
 apiVersion: v1
