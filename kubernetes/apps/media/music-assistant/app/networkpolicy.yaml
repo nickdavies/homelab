@@ -1,7 +1,8 @@
 # Scope: eth0 only. Players, Sendspin clients and the apps on the LAN reach
-# Music Assistant on its macvlan address (net1), which NetworkPolicy doesn't
-# see. net1 carries only its own subnet: the default route is eth0, so all
-# internet traffic passes the egress rules below.
+# Music Assistant on its macvlan addresses (net1 on the LAN, net2 on NoT),
+# which NetworkPolicy doesn't see; net2's inbound is filtered by the net2-guard
+# init container instead. Each macvlan carries only its own subnet: the default
+# route is eth0, so all internet traffic passes the egress rules below.
 #
 # Ingress: the internal gateway's Envoy, and Home Assistant's Music Assistant
 # integration, which holds a websocket to the API from the pod network.
