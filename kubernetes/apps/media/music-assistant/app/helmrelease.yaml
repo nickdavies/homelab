@@ -52,10 +52,16 @@ spec:
               BASE_URL: https://music.internal.${SECRET_DOMAIN}
           # NetworkPolicy never sees net2. Drop every connection a NoT device
           # opens to the pod except the speakers' audio and Sonos queue
-          # fetches (streams server, 8097) and mDNS, which answers by
-          # multicast and so never matches a connection. Replies to Music
-          # Assistant's own connections (Sonos websockets, 1443) pass. inet
-          # covers IPv6 too: net2 gets a link-local address.
+          # fetches (streams server, 8097), AirPlay remote-control callbacks
+          # (DACP, 39831) and mDNS, which answers by multicast and so never
+          # matches a connection. Replies to Music Assistant's own
+          # connections (Sonos websockets, 1443) pass. inet covers IPv6 too:
+          # net2 gets a link-local address.
+          #
+          # A speaker playing over AirPlay reports its own volume changes and
+          # button presses over DACP. A Sonos applies no volume change during
+          # AirPlay until the sender sets that level back, so without DACP its
+          # volume is stuck for as long as it plays over AirPlay.
           net2-guard:
             image:
               repository: registry.k8s.io/build-image/distroless-iptables
@@ -68,7 +74,7 @@ spec:
                   chain input {
                     type filter hook input priority filter; policy accept;
                     iifname "net2" ct state established,related accept
-                    iifname "net2" tcp dport 8097 accept
+                    iifname "net2" tcp dport { 8097, 39831 } accept
                     iifname "net2" udp dport 5353 accept
                     iifname "net2" drop
                   }
@@ -131,6 +137,13 @@ spec:
             runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
+            # The AirPlay provider serves DACP on the first free port from
+            # 39831 up, with no setting to fix it. Reserving 39831 keeps
+            # outgoing connections off it, so DACP always gets the port
+            # net2-guard opens.
+            sysctls:
+              - name: net.ipv4.ip_local_reserved_ports
+                value: "39831"
     service:
       app:
         controller: music-assistant
