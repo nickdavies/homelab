@@ -11,8 +11,8 @@ spec:
     operation: copy
   ref:
     # The digest wins over the tag; the tag is for humans and Renovate.
-    tag: 1.21.2
-    digest: sha256:57e04865cd2b34c2b099edcba7048d312fee0477b58f5f90a20c084ee44991df
+    tag: 1.21.4
+    digest: sha256:c0b3cde5c3aaea8d348c77a02a74665516be203132599ce3bbc6384daa533c52
   url: oci://ghcr.io/rook/rook-ceph
   verify:
     provider: cosign
