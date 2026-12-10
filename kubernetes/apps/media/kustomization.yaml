@@ -5,6 +5,6 @@ resources:
   - ./namespace.yaml
   - ./audiobookshelf/ks.yaml
   - ./calibre/ks.yaml
+  - ./crosspoint-sync/ks.yaml
   - ./immich/ks.yaml
-  - ./kosync/ks.yaml
   - ./music-assistant/ks.yaml

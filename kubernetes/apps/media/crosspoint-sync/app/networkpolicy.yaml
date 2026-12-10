@@ -1,0 +1,29 @@
+# Ingress only from the internal gateway's Envoy, and no egress at all: the
+# server needs nothing outside the pod, and its optional connectors, cover
+# lookups and catalog fetches stay off the internet.
+#
+# Kubelet probes come from the node, which a NetworkPolicy never blocks.
+# `kubectl port-forward` reaches the pod through the kubelet, past this policy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: crosspoint-sync
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: crosspoint-sync
+      app.kubernetes.io/controller: crosspoint-sync
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: network
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: internal
+              gateway.envoyproxy.io/owning-gateway-namespace: network
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress: []
