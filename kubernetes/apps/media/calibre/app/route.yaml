@@ -25,7 +25,7 @@ spec:
 ---
 # Everything that can't follow an Authelia redirect, using calibre's own Basic
 # auth: the e-readers (OPDS at /opds; read-only users, so their progress sync
-# goes to kosync, not calibre's /kosync, which refuses their uploads) and
+# goes to crosspoint-sync, not calibre's /kosync, which refuses their uploads) and
 # `calibredb --with-library https://books-api.../#library`. Internal gateway
 # only: the readers' CrossPoint firmware never verifies TLS certificates.
 apiVersion: gateway.networking.k8s.io/v1

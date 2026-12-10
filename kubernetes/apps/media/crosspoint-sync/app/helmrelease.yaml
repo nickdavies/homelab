@@ -1,12 +1,20 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 ---
-# KOReader progress sync for the e-readers. calibre-server has its own KOSync
-# endpoint, but it refuses progress uploads from read-only users, and the
-# readers' calibre logins must stay read-only.
+# Reading-progress, bookmark, clipping and reading-session sync for the
+# CrossPoint e-readers. calibre-server's own KOSync endpoint refuses uploads
+# from read-only users, and the readers' calibre logins must stay read-only.
+#
+# Accounts: registration is off, and there is no admin API. To add a reader,
+# start a second instance inside the pod with registration on, bound to
+# loopback, and call its POST /users/create through `kubectl port-forward`:
+#   kubectl -n media exec deploy/crosspoint-sync -- env \
+#     REGISTRATION_DISABLED=false PORT=18082 LISTEN_ADDRESS=127.0.0.1 \
+#     node dist/index.js
+# Both instances share the SQLite file; stop the second one when done.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: &app kosync
+  name: &app crosspoint-sync
 spec:
   interval: 15m
   chartRef:
@@ -22,17 +30,13 @@ spec:
       strategy: rollback
   values:
     controllers:
-      kosync:
-        # LiteDB opens its file in direct mode: one process at a time.
+      crosspoint-sync:
+        # SQLite on an RWO volume: one pod at a time.
         strategy: Recreate
-        annotations:
-          # An admin password change in 1Password restarts the pod, which
-          # applies it.
-          reloader.stakater.com/auto: 'true'
         pod:
           securityContext:
             # VolSync's default mover uid/gid, so backups and restores keep
-            # ownership. The image itself runs as root.
+            # ownership.
             runAsUser: 568
             runAsGroup: 568
             fsGroup: 568
@@ -43,15 +47,16 @@ spec:
         containers:
           app:
             image:
-              # https://github.com/jberlyn/kosync-dotnet
-              repository: ghcr.io/jberlyn/kosync-dotnet
-              tag: v1.6.0@sha256:051903a2c94719c9dd8fd757bfc5cda2cc50de6a232728b2706756dbdedab0dd
+              # https://github.com/crosspoint-reader/crosspoint-sync
+              # 0.x with frequent schema migrations: read the release notes
+              # before bumping.
+              repository: ghcr.io/crosspoint-reader/crosspoint-sync
+              tag: 0.5.1@sha256:71997021a47d20d236caa27fb5856693081e886732cf9094fb278e40ef64b457
             env:
               REGISTRATION_DISABLED: 'true'
-              SINGLE_LINE_LOGGING: 'true'
-            envFrom:
-              - secretRef:
-                  name: kosync
+              # The server would otherwise fetch OPDS catalogs at
+              # user-supplied URLs on the cluster network.
+              OPDS_ALLOW_PRIVATE: 'false'
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -63,28 +68,27 @@ spec:
                 custom: true
                 spec:
                   httpGet:
-                    path: /healthcheck
+                    path: /healthz
                     port: 8080
               readiness: *probe
             resources:
               requests:
                 cpu: 10m
-                memory: 64Mi
+                memory: 128Mi
               limits:
-                memory: 256Mi
+                memory: 512Mi
     service:
       app:
-        controller: kosync
+        controller: crosspoint-sync
         ports:
           http:
             port: 8080
     persistence:
-      # The LiteDB file, at the path the server opens relative to its /app
-      # working directory. Backed up by VolSync.
+      # The SQLite database, backed up by VolSync.
       data:
         existingClaim: *app
         globalMounts:
-          - path: /app/data
+          - path: /data
       tmp:
         type: emptyDir
         globalMounts:
