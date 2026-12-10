@@ -6,4 +6,5 @@ resources:
   - ./audiobookshelf/ks.yaml
   - ./calibre/ks.yaml
   - ./immich/ks.yaml
+  - ./kosync/ks.yaml
   - ./music-assistant/ks.yaml

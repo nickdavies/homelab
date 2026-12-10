@@ -1,0 +1,91 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+---
+# KOReader progress sync for the e-readers. calibre-server has its own KOSync
+# endpoint, but it refuses progress uploads from read-only users, and the
+# readers' calibre logins must stay read-only.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app kosync
+spec:
+  interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 5
+  upgrade:
+    remediation:
+      retries: 5
+      strategy: rollback
+  values:
+    controllers:
+      kosync:
+        # LiteDB opens its file in direct mode: one process at a time.
+        strategy: Recreate
+        annotations:
+          # An admin password change in 1Password restarts the pod, which
+          # applies it.
+          reloader.stakater.com/auto: 'true'
+        pod:
+          securityContext:
+            # VolSync's default mover uid/gid, so backups and restores keep
+            # ownership. The image itself runs as root.
+            runAsUser: 568
+            runAsGroup: 568
+            fsGroup: 568
+            fsGroupChangePolicy: OnRootMismatch
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        containers:
+          app:
+            image:
+              # https://github.com/jberlyn/kosync-dotnet
+              repository: ghcr.io/jberlyn/kosync-dotnet
+              tag: v1.6.0@sha256:051903a2c94719c9dd8fd757bfc5cda2cc50de6a232728b2706756dbdedab0dd
+            env:
+              REGISTRATION_DISABLED: 'true'
+              SINGLE_LINE_LOGGING: 'true'
+            envFrom:
+              - secretRef:
+                  name: kosync
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthcheck
+                    port: 8080
+              readiness: *probe
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+    service:
+      app:
+        controller: kosync
+        ports:
+          http:
+            port: 8080
+    persistence:
+      # The LiteDB file, at the path the server opens relative to its /app
+      # working directory. Backed up by VolSync.
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /app/data
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
