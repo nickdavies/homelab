@@ -50,6 +50,8 @@ spec:
 # Each client gets only its own keys and channels. Dragonfly matches
 # PSUBSCRIBE patterns literally, so those are listed individually. Not
 # -@dangerous: it holds INFO, which BullMQ needs. Immich polls CLIENT LIST.
+# default keeps +auth +hello because Dragonfly checks AUTH itself against
+# default's permissions; without them no one can log in.
 # yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/external-secrets.io/externalsecret_v1.json
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
@@ -67,7 +69,7 @@ spec:
       engineVersion: v2
       data:
         acl: |
-          user default on nopass ~* &* +@all
+          user default off -@all +auth +hello
           user immich on #{{ .immich | sha256sum }} ~immich_bull:* &socket.io* &socket.io#/#* &socket.io/api/futo-backups/socket.io#/#* +@all -@admin -flushall -flushdb +client|list
           user paperless on #{{ .paperless | sha256sum }} ~paperless:* &paperless:* &paperless:/0.celery.pidbox +@all -@admin -flushall -flushdb
   data:
