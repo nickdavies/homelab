@@ -1,10 +1,14 @@
 ---
 # Actual Budget holds the household's financial data, so only the internal
-# gateway's Envoy may reach it, and it may only reach the public internet.
+# gateway's Envoy may reach it, and it may only reach that Envoy and the
+# public internet.
 #
 #   ingress 80     internal gateway's Envoy (actual.internal / ab.internal)
-#   egress  443    public internet: the OIDC issuer (auth.<public domain>
-#                  resolves to Cloudflare) and the bank-sync providers
+#   egress  10443  internal gateway's Envoy, for OIDC against auth.internal.
+#                  That name resolves to the gateway's LB IP, which kube-proxy
+#                  DNATs to the Envoy pods before the policy matches, so the
+#                  peer is the pod on its container port, not the LB IP on 443
+#           443    public internet: the bank-sync providers
 #
 # The budget files live on the PVC, so nothing in the cluster is a backend.
 # The VolSync movers carry their own labels and aren't selected here.
@@ -40,6 +44,16 @@ spec:
       ports:
         - { port: 53, protocol: UDP }
         - { port: 53, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: network
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: internal
+              gateway.envoyproxy.io/owning-gateway-namespace: network
+      ports:
+        - { port: 10443, protocol: TCP }
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
