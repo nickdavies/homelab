@@ -9,6 +9,11 @@ spec:
   # A replica lets the operator move the master with REPLTAKEOVER on rollouts
   # and promote it on master loss, so restarts keep the in-memory state.
   replicas: 2
+  # Applies to 6379 only. The operator starts 9999 with --admin_nopass and uses
+  # it for replication and health checks; networkpolicy.yaml guards it.
+  aclFromSecret:
+    name: dragonfly-acl
+    key: acl
   topologySpreadConstraints:
     - maxSkew: 1
       topologyKey: kubernetes.io/hostname

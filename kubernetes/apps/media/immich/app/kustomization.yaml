@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - externalsecret.yaml
   - postgres-client-cert.yaml
+  - dragonfly-credentials.yaml
   - config.yaml
   - networkpolicy.yaml
   - machine-learning

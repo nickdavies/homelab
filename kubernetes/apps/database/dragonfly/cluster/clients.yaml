@@ -1,0 +1,102 @@
+---
+# One ACL user per client. Each password is generated here and never leaves
+# the cluster: acl.yaml hashes it into Dragonfly's ACL file, and the client's
+# namespace copies its own Secret through a ServiceAccount that can read that
+# one Secret and no other (the same pattern as cloudnative-pg/immich/client.yaml).
+#
+# The passwords live here rather than in the client namespaces because
+# Immich and Paperless depend on dragonfly-cluster: Dragonfly can't start
+# without its ACL file, so the ACL's inputs can't come from them.
+#
+# CreatedOnce keeps a password across ExternalSecret edits. Deleting a Secret
+# mints a new one; see acl.yaml for what that takes to roll out.
+#
+# No symbols: Paperless takes its password inside a redis:// URL.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: dragonfly-client
+spec:
+  length: 32
+  symbols: 0
+  allowRepeat: true
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: dragonfly-immich
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: dragonfly-immich
+    creationPolicy: Owner
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: dragonfly-client
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dragonfly-immich-reader
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["dragonfly-immich"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dragonfly-immich-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dragonfly-immich-reader
+subjects:
+  - kind: ServiceAccount
+    name: immich-dragonfly
+    namespace: media
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: dragonfly-paperless
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: dragonfly-paperless
+    creationPolicy: Owner
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: dragonfly-client
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dragonfly-paperless-reader
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["dragonfly-paperless"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dragonfly-paperless-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dragonfly-paperless-reader
+subjects:
+  - kind: ServiceAccount
+    name: paperless-dragonfly
+    namespace: productivity
