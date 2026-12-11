@@ -11,8 +11,8 @@ spec:
     operation: copy
   ref:
     # The digest wins over the tag; the tag is for humans and Renovate.
-    tag: 0.9.3
-    digest: sha256:986787b557b5b6b955a8caaffeb6e4327b7b54823ebcc157b2647e9376291710
+    tag: 0.9.9
+    digest: sha256:6be403ffdfc88e408da324f7dc550bc73a2c25a436e8597f482b5cd4de8d0ccd
   url: oci://ghcr.io/rajsinghtech/charts/garage-operator
   verify:
     provider: cosign
