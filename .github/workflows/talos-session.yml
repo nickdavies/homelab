@@ -1,0 +1,49 @@
+name: talos-session
+
+# The local talos-session CLI. Nothing else in CI builds it, and Renovate
+# automerges its crate updates once this passes (.renovate/autoMerge.json5).
+
+on:
+  pull_request:
+    paths:
+      - "talos/talos-session/**"
+      - ".github/workflows/talos-session.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "talos/talos-session/**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: talos-session build and test
+    runs-on: ubuntu-26.04
+    # A pinned toolchain, so a new Rust release arrives as a Renovate PR
+    # instead of failing clippy on an unrelated change.
+    container:
+      image: docker.io/library/rust:1.100.1@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2
+    defaults:
+      run:
+        working-directory: talos/talos-session
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # The image ships the minimal profile.
+      - name: Install rustfmt and clippy
+        run: rustup component add rustfmt clippy
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Build
+        run: cargo build --locked
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked

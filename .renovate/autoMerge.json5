@@ -19,27 +19,47 @@
       matchPackageNames: ["/kube-prometheus-stack/", "/grafana/"],
       ignoreTests: false,
     },
+    // CI and local-tool updates merge once their CI passes. They use PRs, not
+    // branch automerge, because the workflows only run on pull_request: a
+    // branch has no checks to wait for. Each workflow's path filter includes
+    // the workflow file itself, so a bump runs the workflow it changes.
     {
-      description: "Auto-merge GitHub Actions",
-      matchManagers: ["github-actions"],
+      description: "Auto-merge CI tooling (actions, container images, pinned tool versions in workflows)",
+      matchFileNames: [".github/workflows/**"],
       automerge: true,
-      automergeType: "branch",
+      automergeType: "pr",
       matchUpdateTypes: ["minor", "patch", "digest"],
-      minimumReleaseAge: "3 days",
-      ignoreTests: true,
+      ignoreTests: false,
     },
     {
-      description: "Auto-merge trusted GitHub Actions",
+      // Actions only: Docker Hub images have no release timestamp, so an age
+      // gate would hold a workflow's container image forever.
+      description: "Hold third-party GitHub Actions for 3 days",
       matchManagers: ["github-actions"],
+      matchDepTypes: ["action"],
+      minimumReleaseAge: "3 days",
+    },
+    {
+      description: "Trusted GitHub Actions skip the hold",
+      matchManagers: ["github-actions"],
+      matchDepTypes: ["action"],
       matchPackageNames: [
         "/^actions\//",
         "/^renovatebot\//",
       ],
-      automerge: true,
-      automergeType: "branch",
-      matchUpdateTypes: ["minor", "patch", "digest"],
       minimumReleaseAge: "1 minute",
-      ignoreTests: true,
+    },
+    {
+      // Built and tested by .github/workflows/talos-session.yml. Nothing in
+      // the cluster runs it.
+      description: "Auto-merge talos-session crates",
+      matchManagers: ["cargo"],
+      matchFileNames: ["talos/talos-session/**"],
+      automerge: true,
+      automergeType: "pr",
+      matchUpdateTypes: ["minor", "patch"],
+      minimumReleaseAge: "3 days",
+      ignoreTests: false,
     },
     {
       description: "Auto-merge GitHub Releases",
