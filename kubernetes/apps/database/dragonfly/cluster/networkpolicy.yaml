@@ -1,7 +1,7 @@
 ---
-# Only Dragonfly's known clients may reach it. Neither port has a password:
-# 6379 has no requirepass, and the operator starts 9999 with --admin_nopass.
-# Anything that connects can read, rewrite or FLUSHALL every database.
+# Only Dragonfly's known clients may reach it. 6379 requires each client's ACL
+# user (acl.yaml). The operator starts 9999 with --admin_nopass, which skips
+# the ACL: anything that reaches it can read, rewrite or FLUSHALL everything.
 # Authelia has its own instance (../authelia).
 #
 #   6379   data      Immich, Paperless
