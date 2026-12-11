@@ -63,7 +63,6 @@ spec:
             envFrom:
               - secretRef:
                   name: immich-secret
-              # REDIS_USERNAME/REDIS_PASSWORD (dragonfly-credentials.yaml)
               - secretRef:
                   name: immich-dragonfly
               - configMapRef:
