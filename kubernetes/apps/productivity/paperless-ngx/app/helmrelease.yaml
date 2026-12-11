@@ -81,6 +81,10 @@ spec:
               PAPERLESS_TIKA_ENDPOINT: http://localhost:9998
               PAPERLESS_URL: https://paperless.internal.${SECRET_DOMAIN}
               PAPERLESS_ALLOWED_HOSTS: paperless.internal.${SECRET_DOMAIN}
+              # Browsers only reach Paperless through the gateway's https
+              # listener; this keeps them from sending the session and CSRF
+              # cookies on a plaintext request to the :80 redirect.
+              PAPERLESS_COOKIE_SECURE: true
               PAPERLESS_CONSUMPTION_DIR: /library/consume
               PAPERLESS_DATA_DIR: /data/data
               PAPERLESS_MEDIA_ROOT: /data/media
