@@ -1,16 +1,7 @@
 ---
-# One ACL user per client. Each password is generated here and never leaves
-# the cluster: acl.yaml hashes it into Dragonfly's ACL file, and the client's
-# namespace copies its own Secret through a ServiceAccount that can read that
-# one Secret and no other (the same pattern as cloudnative-pg/immich/client.yaml).
-#
-# The passwords live here rather than in the client namespaces because
-# Immich and Paperless depend on dragonfly-cluster: Dragonfly can't start
-# without its ACL file, so the ACL's inputs can't come from them.
-#
-# CreatedOnce keeps a password across ExternalSecret edits. Deleting a Secret
-# mints a new one; see acl.yaml for what that takes to roll out.
-#
+# Per-client passwords, generated here and never stored outside the cluster.
+# They live in database, not the client namespaces, because the clients
+# depend on dragonfly-cluster and Dragonfly can't start without them.
 # No symbols: Paperless takes its password inside a redis:// URL.
 apiVersion: generators.external-secrets.io/v1alpha1
 kind: Password

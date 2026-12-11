@@ -1,12 +1,7 @@
 ---
-# Dragonfly's ACL file, built from the passwords in clients.yaml. It holds
-# only SHA-256 hashes (`#<hex>`), so the Dragonfly pods never see a plaintext
-# password. This ServiceAccount can read the two password Secrets and nothing
-# else.
-#
-# Dragonfly reads the file only at startup. After a password changes, delete
-# the replica pod, then the master; the operator moves the master with
-# REPLTAKEOVER, so the data survives.
+# Dragonfly's ACL file, holding only SHA-256 hashes of the passwords in
+# clients.yaml. Dragonfly reads it only at startup; run ACL LOAD on each pod
+# after it changes.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -52,21 +47,9 @@ spec:
         serviceAccount:
           name: dragonfly-acl
 ---
-# Each client may touch only its own key prefix and channels, and no client
-# may run admin commands or flush the shared keyspace. Not -@dangerous: that
-# category holds INFO, which BullMQ runs on connect.
-#
-#   immich     BullMQ keys under immich_bull:. Two socket.io adapters, the
-#              default one and Immich's /api/futo-backups/socket.io server,
-#              PSUBSCRIBE `<key>#/#*`. Dragonfly matches PSUBSCRIBE patterns
-#              literally, so each is listed alongside the socket.io* glob.
-#   paperless  PAPERLESS_REDIS_PREFIX=paperless: prefixes its Celery, cache
-#              and channels keys and channels. The worker runs without
-#              gossip and mingle, so kombu's only PSUBSCRIBE is the pidbox
-#              fanout, `/<db>.celery.pidbox` after the prefix.
-#
-# default keeps full, passwordless access until both clients authenticate
-# as their own users.
+# Each client gets only its own keys and channels. Dragonfly matches
+# PSUBSCRIBE patterns literally, so those are listed individually. Not
+# -@dangerous: it holds INFO, which BullMQ needs.
 # yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/external-secrets.io/externalsecret_v1.json
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
