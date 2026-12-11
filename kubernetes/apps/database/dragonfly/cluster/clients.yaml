@@ -20,6 +20,7 @@ spec:
   length: 32
   symbols: 0
   allowRepeat: true
+  noUpper: false
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/external-secrets.io/externalsecret_v1.json
 apiVersion: external-secrets.io/v1
