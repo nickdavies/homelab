@@ -60,6 +60,9 @@ spec:
             envFrom:
               - secretRef:
                   name: paperless-secret
+              # PAPERLESS_REDIS, with credentials (dragonfly-credentials.yaml)
+              - secretRef:
+                  name: paperless-dragonfly
             env:
               USERMAP_UID: 568
               USERMAP_GID: 100
@@ -74,7 +77,9 @@ spec:
               PAPERLESS_DB_OPTIONS: sslmode=require,sslcert=/postgres/tls.crt,sslkey=/postgres/tls.key
               PAPERLESS_TIME_ZONE: "${TIMEZONE}"
               PAPERLESS_PORT: &port 80
-              PAPERLESS_REDIS: redis://dragonfly.database.svc.cluster.local:6379
+              # Dragonfly's paperless ACL user may touch only keys and channels
+              # under this prefix.
+              PAPERLESS_REDIS_PREFIX: "paperless:"
               PAPERLESS_TASK_WORKERS: 2
               PAPERLESS_TIKA_ENABLED: 1
               PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://localhost:3000
