@@ -21,9 +21,8 @@ spec:
   values:
     fullnameOverride: garage-operator
     image:
-      # renovate: depName=ghcr.io/rajsinghtech/garage-operator datasource=docker
-      tag: v0.8.2
-      digest: sha256:2f37ba7a0f9b5cb60b6670de944d6d1a76d825327650ee1c6057a575af928c52
+      repository: ghcr.io/rajsinghtech/garage-operator
+      tag: v0.8.2@sha256:2f37ba7a0f9b5cb60b6670de944d6d1a76d825327650ee1c6057a575af928c52
     # The chart always adds its own namespace. Add a namespace here only if
     # every Secret in it is fine for the operator to read: it caches all of
     # them. Never add `storage`, which holds the backups Garage's rpc_secret.

@@ -37,7 +37,6 @@ spec:
           require-meta:
             image:
               repository: public.ecr.aws/docker/library/busybox
-              # renovate: depName=public.ecr.aws/docker/library/busybox datasource=docker
               tag: 1.38.0-musl@sha256:80e38f9a1b39188b8bdb28879178edb322a4402b081a9aedda1924609decd6f6
             command: ["/bin/sh", "-euc"]
             args:
@@ -53,7 +52,6 @@ spec:
           app:
             image:
               repository: dxflrs/garage
-              # renovate: depName=dxflrs/garage datasource=docker
               tag: v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
             env:
               TZ: ${TIMEZONE}
