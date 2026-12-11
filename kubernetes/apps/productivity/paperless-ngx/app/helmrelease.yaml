@@ -80,7 +80,7 @@ spec:
               PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://localhost:3000
               PAPERLESS_TIKA_ENDPOINT: http://localhost:9998
               PAPERLESS_URL: https://paperless.internal.${SECRET_DOMAIN}
-              PAPERLESS_ALLOWED_HOSTS: paperless.internal.${SECRET_DOMAIN},paperless-ngx.default.svc.cluster.local
+              PAPERLESS_ALLOWED_HOSTS: paperless.internal.${SECRET_DOMAIN}
               PAPERLESS_CONSUMPTION_DIR: /library/consume
               PAPERLESS_DATA_DIR: /data/data
               PAPERLESS_MEDIA_ROOT: /data/media
