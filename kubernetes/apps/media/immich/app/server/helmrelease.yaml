@@ -26,7 +26,7 @@ spec:
       immich:
         strategy: RollingUpdate
         annotations:
-          secret.reloader.stakater.com/reload: immich-secret
+          secret.reloader.stakater.com/reload: immich-secret,immich-dragonfly
           configmap.reloader.stakater.com/reload: immich-configmap
         pod:
           enableServiceLinks: false
@@ -63,6 +63,9 @@ spec:
             envFrom:
               - secretRef:
                   name: immich-secret
+              # REDIS_USERNAME/REDIS_PASSWORD (dragonfly-credentials.yaml)
+              - secretRef:
+                  name: immich-dragonfly
               - configMapRef:
                   name: immich-configmap
     service:
