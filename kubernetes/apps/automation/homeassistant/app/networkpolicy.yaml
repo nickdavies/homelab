@@ -1,7 +1,8 @@
 # Only the two Envoy gateways may reach Home Assistant over the pod network.
 # Every browser, mobile app and webhook comes in through hass.internal (route
-# homeassistant-internal) or the Cloudflare tunnel (homeassistant-external);
-# nothing in the cluster calls HA directly.
+# homeassistant-internal); nothing in the cluster calls HA directly. The
+# Cloudflare tunnel route (commented out in route.yaml) is temporarily off,
+# so the external gateway is left out below too: add it back with that route.
 #
 # configuration.yaml trusts X-Forwarded-For from the whole pod CIDR, because
 # the Envoy pods' IPs aren't stable. Without this policy any pod could connect
@@ -30,7 +31,7 @@ spec:
             matchExpressions:
               - key: gateway.envoyproxy.io/owning-gateway-name
                 operator: In
-                values: [internal, external]
+                values: [internal]
             matchLabels:
               gateway.envoyproxy.io/owning-gateway-namespace: network
       ports:

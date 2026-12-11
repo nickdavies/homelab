@@ -14,18 +14,23 @@ spec:
           name: homeassistant
           port: 8123
 ---
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: homeassistant-external
-spec:
-  hostnames:
-    - "hass.${SECRET_PUBLIC_DOMAIN}"
-  parentRefs:
-    - name: external
-      namespace: network
-  rules:
-    - backendRefs:
-        - kind: Service
-          name: homeassistant
-          port: 8123
+# Public route through the Cloudflare tunnel: temporarily OFF, so Home
+# Assistant is reachable only on hass.internal (LAN, or Tailscale through the
+# homelab-router subnet route). To restore, uncomment this route and put
+# `external` back in networkpolicy.yaml's owning-gateway-name list.
+#
+# apiVersion: gateway.networking.k8s.io/v1
+# kind: HTTPRoute
+# metadata:
+#   name: homeassistant-external
+# spec:
+#   hostnames:
+#     - "hass.${SECRET_PUBLIC_DOMAIN}"
+#   parentRefs:
+#     - name: external
+#       namespace: network
+#   rules:
+#     - backendRefs:
+#         - kind: Service
+#           name: homeassistant
+#           port: 8123
