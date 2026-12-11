@@ -60,7 +60,6 @@ spec:
             envFrom:
               - secretRef:
                   name: paperless-secret
-              # PAPERLESS_REDIS, with credentials (dragonfly-credentials.yaml)
               - secretRef:
                   name: paperless-dragonfly
             env:
@@ -93,9 +92,8 @@ spec:
               PAPERLESS_CONSUMPTION_DIR: /library/consume
               PAPERLESS_DATA_DIR: /data/data
               PAPERLESS_MEDIA_ROOT: /data/media
-              PAPERLESS_EXPORT_DIR: /data/export
-              PAPERLESS_CONSUMER_POLLING: 60
-              PAPERLESS_CONSUMER_IGNORE_PATTERNS: '[".DS_STORE/*", "._*", ".stfolder/*", "@eaDir/*"]'
+              # The consume dir is NFS, where inotify misses the scanner's writes.
+              PAPERLESS_CONSUMER_POLLING_INTERVAL: 60
               PAPERLESS_TRUSTED_PROXIES: 10.96.0.0/16
               PAPERLESS_CONSUMER_DELETE_DUPLICATES: true
               PAPERLESS_CONSUMER_RECURSIVE: true
