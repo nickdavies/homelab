@@ -35,6 +35,19 @@ for domain, values in pinned.items():
 # Remote Access relays the API through Music Assistant's cloud signaling server, around the
 # internal gateway and Tailscale. Kept off. It is stored outside "values".
 core.setdefault("remote_access", {})["enabled"] = False
+# The MCP server plugin is builtin and on by default. It serves /mcp on the same port as
+# the UI and API, so no network policy can block it on its own: kept off until wanted.
+# On an empty volume the full entry is written, as Music Assistant would create it.
+mcp = settings.setdefault("providers", {}).setdefault("mcp_server", {})
+for key, value in {
+    "type": "plugin",
+    "domain": "mcp_server",
+    "instance_id": "mcp_server",
+    "name": "Model Context Protocol Server (MCP)",
+    "values": {},
+}.items():
+    mcp.setdefault(key, value)
+mcp["enabled"] = False
 with open(PATH + ".tmp", "w") as f:
     json.dump(settings, f, indent=2)
 os.replace(PATH + ".tmp", PATH)
