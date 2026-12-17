@@ -1,19 +1,27 @@
 ---
 # cloudflared is the public entry point: it holds the tunnel credentials and
 # forwards every request for the public domain into the cluster. It may only
-# talk to Cloudflare's tunnel edge and the external gateway.
+# talk to Cloudflare and the external gateway.
 #
 #   ingress 8080   Prometheus (ServiceMonitor; /ready is the kubelet probe)
 #   egress  7844   Cloudflare's tunnel edge, region1 198.41.192.0/24 and
 #                  region2 198.41.200.0/24. UDP for QUIC
 #                  (TUNNEL_TRANSPORT_PROTOCOL), TCP for the http2 fallback.
+#           443    Cloudflare's anycast ranges, for the tunnel API
+#                  (api.cftunnel.com). Startup bootstrap fetches the edge
+#                  root CA and SNIs from it and retries until it succeeds,
+#                  before any edge connection. TUNNEL_POST_QUANTUM forces
+#                  bootstrap on; Cloudflare can also enable it per account.
 #           10443  the external gateway's Envoy, the origin for every ingress
 #                  rule (gateway-external Service 443 -> 10443)
 #
-# The startup edge-discovery SRV lookup and the api.cloudflare.com precheck
-# already fail and are non-fatal: cloudflared falls back to its built-in edge
-# addresses, and a tunnel run from a credentials file needs no API. DNS stays
-# allowed for the origin hostname.
+# 443 ranges from https://www.cloudflare.com/ips-v4/ (2026-12-17), the same
+# list as cloudflare-ddns. If the API moves outside them, pods never become
+# ready and log "Bootstrap request failed; retrying".
+#
+# The startup edge-discovery SRV lookup fails and is non-fatal: cloudflared
+# falls back to its built-in edge addresses. DNS stays allowed for the API and
+# origin hostnames.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -51,6 +59,24 @@ spec:
       ports:
         - { port: 7844, protocol: UDP }
         - { port: 7844, protocol: TCP }
+    - to:
+        - ipBlock: { cidr: 173.245.48.0/20 }
+        - ipBlock: { cidr: 103.21.244.0/22 }
+        - ipBlock: { cidr: 103.22.200.0/22 }
+        - ipBlock: { cidr: 103.31.4.0/22 }
+        - ipBlock: { cidr: 141.101.64.0/18 }
+        - ipBlock: { cidr: 108.162.192.0/18 }
+        - ipBlock: { cidr: 190.93.240.0/20 }
+        - ipBlock: { cidr: 188.114.96.0/20 }
+        - ipBlock: { cidr: 197.234.240.0/22 }
+        - ipBlock: { cidr: 198.41.128.0/17 }
+        - ipBlock: { cidr: 162.158.0.0/15 }
+        - ipBlock: { cidr: 104.16.0.0/13 }
+        - ipBlock: { cidr: 104.24.0.0/14 }
+        - ipBlock: { cidr: 172.64.0.0/13 }
+        - ipBlock: { cidr: 131.0.72.0/22 }
+      ports:
+        - { port: 443, protocol: TCP }
     - to:
         - podSelector:
             matchLabels:
