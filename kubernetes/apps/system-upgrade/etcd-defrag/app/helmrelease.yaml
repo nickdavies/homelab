@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app etcd-defrag
+spec:
+  interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  maxHistory: 2
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+      strategy: rollback
+  uninstall:
+    keepHistory: false
+  values:
+    # The API server compacts etcd but never defragments it, so the db file
+    # stays at its high-water mark and etcdDatabaseHighFragmentationRatio
+    # fires once in-use passes 100 MiB. Defragmenting blocks the member while
+    # it runs (seconds at this size), so members go one at a time, at night.
+    controllers:
+      *app :
+        type: cronjob
+        cronjob:
+          schedule: "30 3 * * *"
+          timeZone: ${TIMEZONE}
+          concurrencyPolicy: Forbid
+          # A failed member stops the run; KubeJobFailed pages, and the next
+          # night tries again.
+          backoffLimit: 0
+          ttlSecondsAfterFinished: 86400
+        pod:
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        containers:
+          app:
+            # talosctl's image has no shell, so the binary comes from an image
+            # volume and busybox runs the loop.
+            image:
+              repository: public.ecr.aws/docker/library/busybox
+              tag: 1.38.0-musl@sha256:80e38f9a1b39188b8bdb28879178edb322a4402b081a9aedda1924609decd6f6
+            command: [/bin/sh, -euo, pipefail, -c]
+            # talosctl needs --nodes (the generated talosconfig sets none), and
+            # one request to several nodes runs on all of them at once. So list
+            # the members via the control-plane VIP, then defragment each by
+            # its peer address.
+            args:
+              - |
+                export PATH=/opt/talosctl:$PATH
+                members=$(talosctl -n 192.168.254.10 etcd members \
+                  | grep -oE 'https://[0-9.]+:2380' | sed -E 's#https://([0-9.]+):2380#\1#' | sort -u)
+                [ -n "$members" ] || { echo "no etcd members found" >&2; exit 1; }
+                for ip in $members; do
+                  talosctl -n "$ip" etcd defrag
+                  talosctl -n "$ip" etcd status
+                done
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+    persistence:
+      talosctl:
+        type: image
+        image:
+          repository: ghcr.io/siderolabs/talosctl
+          tag: v1.14.7@sha256:5567c99a07bec8415dd863c182e2854a93e81c97d7efc87ce06d7802e17a9d93
+        globalMounts:
+          - path: /opt/talosctl
+            readOnly: true
+      # talosctl reads /var/run/secrets/talos.dev/config by default.
+      talosconfig:
+        type: secret
+        name: etcd-defrag-talosconfig
+        globalMounts:
+          - path: /var/run/secrets/talos.dev
+            readOnly: true
