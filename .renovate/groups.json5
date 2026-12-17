@@ -56,6 +56,17 @@
       },
     },
     {
+      // The chart carries the CRDs and the image is the operator that reads
+      // them; upstream releases both at the same version.
+      description: "Garage Operator Group",
+      groupName: "Garage Operator",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/rajsinghtech/garage-operator", "ghcr.io/rajsinghtech/charts/garage-operator"],
+      group: {
+        commitMessageTopic: "{{{groupName}}} group",
+      },
+    },
+    {
       description: "Intel Device Plugins Group",
       groupName: "Intel-Device-Plugins",
       matchDatasources: ["docker"],
