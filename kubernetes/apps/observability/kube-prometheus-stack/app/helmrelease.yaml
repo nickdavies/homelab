@@ -38,6 +38,10 @@ spec:
       enabled: false
     alertmanager:
       alertmanagerSpec:
+        # Peers gossip silences and notification state over 9094, and
+        # Prometheus sends every alert to both, so a rollout never leaves a
+        # gap. ~60Mi each.
+        replicas: 2
         # Neither alertmanager nor its config-reloader talk to the API.
         automountServiceAccountToken: false
         # The default (OnNamespace) scopes the AlertmanagerConfig's routes to alerts

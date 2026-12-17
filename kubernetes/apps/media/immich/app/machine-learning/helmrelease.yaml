@@ -56,6 +56,16 @@ spec:
                   name: immich-secret
               - configMapRef:
                   name: immich-configmap
+            # Holds the old pod in service until the new one answers, so a
+            # single replica rolls without an outage.
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 3003
     service:
       main:
         controller: main
