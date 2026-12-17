@@ -1,16 +1,18 @@
 ---
-# Lets Tuppr (kubernetes/apps/system-upgrade) drive Talos upgrades through the
+# Lets Talos maintenance jobs in kubernetes/apps/system-upgrade reach the
 # Talos API from inside the cluster. Control-plane only: Talos rejects this
 # feature on workers, and apid on the control planes proxies to them.
 #
-# os:admin is what `talosctl upgrade` needs. Anyone who can create a
+# Roles: os:admin for Tuppr (`talosctl upgrade`), os:operator for etcd-defrag.
+# allowedRoles is not per namespace, so anyone who can create a
 # talos.dev/v1alpha1 ServiceAccount in system-upgrade, or read the Secret it
-# produces, gets os:admin on every node, so keep that namespace to Tuppr alone.
+# produces, gets os:admin on every node. Keep that namespace to these jobs.
 machine:
   features:
     kubernetesTalosAPIAccess:
       enabled: true
       allowedRoles:
         - os:admin
+        - os:operator
       allowedKubernetesNamespaces:
         - system-upgrade

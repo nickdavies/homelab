@@ -10,14 +10,16 @@ spec:
   podSelector: {}
   policyTypes: [Ingress, Egress]
 ---
-# One policy for the controller and its upgrade Jobs alike: nothing else runs
-# in this namespace (see namespace.yaml).
+# One policy for the controller and its upgrade Jobs alike. Everything in the
+# namespace except etcd-defrag, which has its own narrower policy.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: tuppr
 spec:
-  podSelector: {}
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: NotIn, values: [etcd-defrag] }
   policyTypes: [Ingress, Egress]
   ingress:
     # Validating webhook, called by kube-apiserver (host network). Over flannel

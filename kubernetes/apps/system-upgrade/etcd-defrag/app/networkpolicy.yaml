@@ -1,0 +1,28 @@
+---
+# Egress only to DNS (the talosconfig endpoint is talos.default) and apid.
+# The namespace's default-deny (tuppr/app/networkpolicy.yaml) blocks ingress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: etcd-defrag
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: etcd-defrag
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    # The `default/talos` Service DNATs to apid on the control-plane nodes.
+    - to:
+        - ipBlock: { cidr: 192.168.254.0/24 }
+      ports:
+        - { port: 50000, protocol: TCP }
