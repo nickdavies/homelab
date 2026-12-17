@@ -4,6 +4,11 @@ kind: Connector
 metadata:
   name: homelab-subnet-router
 spec:
+  # Two routers advertise the same subnet; the tailnet fails over between them
+  # (https://tailscale.com/kb/1115/high-availability), so a proxy restart
+  # doesn't cut remote access. The route is auto-approved for tag:k8s.
+  replicas: 2
+  proxyClass: subnet-router
   hostnamePrefix: homelab-router
   subnetRouter:
     advertiseRoutes:
