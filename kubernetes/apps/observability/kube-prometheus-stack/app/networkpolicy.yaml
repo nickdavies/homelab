@@ -116,8 +116,17 @@ spec:
       ports:
         - protocol: TCP
           port: 9093
-    # 9094 (mesh) is left closed: one replica, so there are no peers. Opening
-    # it is part of going to more than one.
+    # Cluster mesh between the replicas: gossip on 9094 over both TCP and UDP.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager
+              alertmanager: kube-prometheus-stack
+      ports:
+        - protocol: TCP
+          port: 9094
+        - protocol: UDP
+          port: 9094
 ---
 # kube-state-metrics can list every object in the cluster. Only Prometheus
 # scrapes it (8080 metrics, 8081 self-telemetry), and it only talks to the
