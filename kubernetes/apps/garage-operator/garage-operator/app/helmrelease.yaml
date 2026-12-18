@@ -22,7 +22,7 @@ spec:
     fullnameOverride: garage-operator
     image:
       repository: ghcr.io/rajsinghtech/garage-operator
-      tag: v0.9.10@sha256:ecb560852fcb0061fdbc0e555fa9bea72f852dea7ff9720070ae48c2e0250174
+      tag: v0.10.0@sha256:0ebccc38344859f6540b137b96ef82963d30ac739125c56abeea3e09ee1b293c
     # The chart always adds its own namespace. Add a namespace here only if
     # every Secret in it is fine for the operator to read: it caches all of
     # them. Never add `storage`, which holds the backups Garage's rpc_secret.
