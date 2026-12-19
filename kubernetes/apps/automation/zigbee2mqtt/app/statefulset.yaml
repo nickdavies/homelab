@@ -28,22 +28,26 @@ spec:
           value: "laundry-pi"
           effect: "NoSchedule"
       initContainers:
-        - name: cleanup-devices
+        - name: render-config
           image: "python:3.15-alpine"
           command: ["/bin/sh", "-c"]
           args:
             - |
+              set -e
               pip install pyyaml
-              python /scripts/cleanup-devices.py \
-                --devices-auto-path=/app/data/devices-auto.yaml \
-                --devices-static-path=/mnt/dynamic/devices.yaml
+              python /scripts/render-config.py \
+                --base=/mnt/config-base/configuration.yaml \
+                --devices=/mnt/dynamic/devices.yaml \
+                --output=/mnt/rendered/configuration.yaml
           volumeMounts:
-            - mountPath: /app/data/
-              name: data-vol
             - mountPath: /mnt/dynamic/
               name: dynamic-vol
+            - mountPath: /mnt/config-base/
+              name: config-vol
+            - mountPath: /mnt/rendered/
+              name: rendered-config-vol
             - mountPath: /scripts/
-              name: cleanup-script-vol
+              name: render-config-script-vol
       containers:
         - name: zigbee2mqtt
           image: "koenkk/zigbee2mqtt:2.14.4"
@@ -91,9 +95,12 @@ spec:
           volumeMounts:
             - mountPath: /app/data/
               name: data-vol
+            # Read-only: Z2M must never rewrite its config (settings
+            # migrations, frontend edits); changes go through git.
             - mountPath: /app/data/configuration.yaml
-              name: config-vol
+              name: rendered-config-vol
               subPath: configuration.yaml
+              readOnly: true
             - mountPath: /mnt/dynamic/
               name: dynamic-vol
             - mountPath: /mnt/secrets/
@@ -113,7 +120,9 @@ spec:
         - name: secret-vol
           secret:
             secretName: zigbee2mqtt
-        - name: cleanup-script-vol
+        - name: rendered-config-vol
+          emptyDir: {}
+        - name: render-config-script-vol
           configMap:
-            name: zigbee2mqtt-cleanup-script
+            name: zigbee2mqtt-render-config
             defaultMode: 0755
