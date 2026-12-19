@@ -13,8 +13,8 @@ configMapGenerator:
   - name: zigbee2mqtt-configmap
     files:
       - configuration.yaml=./config/zigbee2mqtt.yaml
-  - name: zigbee2mqtt-cleanup-script
+  - name: zigbee2mqtt-render-config
     files:
-      - cleanup-devices.py=./config/cleanup-devices.py
+      - render-config.py=./config/render-config.py
 generatorOptions:
   disableNameSuffixHash: true
