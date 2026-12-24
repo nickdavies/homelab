@@ -2,7 +2,8 @@
 # Talos grants os:admin on every node to this namespace
 # (talos/patches-control-plane/talos-api-access.yaml): anyone who can create a
 # talos.dev ServiceAccount here, or read the Secret Talos writes for it, owns
-# the cluster. Keep it to Talos maintenance: Tuppr and etcd-defrag.
+# the cluster. Keep it to jobs that need the Talos API: Tuppr, etcd-defrag
+# and ups-shutdown.
 apiVersion: v1
 kind: Namespace
 metadata:

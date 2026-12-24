@@ -4,15 +4,16 @@
 # deliberately narrow and nothing else may touch it.
 #
 #   ingress 3493   Home Assistant (its nut integration targets
-#                  nut-relay.cluster-util:3493 over the pod network)
+#                  nut-relay.cluster-util:3493 over the pod network) and
+#                  system-upgrade/ups-shutdown, which powers the nodes off
 #   egress  3493   the NAS (${SECRET_NAS_IP}, the dummy-ups repeater's
 #                  upstream). By IP, so no DNS rule.
 #
 # upsmon -> upsd inside the pod is loopback, which a NetworkPolicy never
 # filters; the readiness probe is an exec, not a network check.
 #
-# Adding a NUT client (e.g. node shutdown on low battery) means adding it to
-# the ingress rule here, or it will be silently refused.
+# Adding a NUT client means adding it to the ingress rule here, or it will be
+# silently refused.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -30,6 +31,12 @@ spec:
           podSelector:
             matchLabels:
               app: homeassistant
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: system-upgrade
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ups-shutdown
       ports:
         - { port: 3493, protocol: TCP }
   egress:

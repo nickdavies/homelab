@@ -11,7 +11,8 @@ spec:
   policyTypes: [Ingress, Egress]
 ---
 # One policy for the controller and its upgrade Jobs alike. Everything in the
-# namespace except etcd-defrag, which has its own narrower policy.
+# namespace except etcd-defrag and ups-shutdown, which have their own narrower
+# policies.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -19,7 +20,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app.kubernetes.io/name, operator: NotIn, values: [etcd-defrag] }
+      - { key: app.kubernetes.io/name, operator: NotIn, values: [etcd-defrag, ups-shutdown] }
   policyTypes: [Ingress, Egress]
   ingress:
     # Validating webhook, called by kube-apiserver (host network). Over flannel
