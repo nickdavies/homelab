@@ -4,6 +4,13 @@ machine:
     extraArgs:
       image-gc-low-threshold: 50
       image-gc-high-threshold: 55
+    extraConfig:
+      # On a node shutdown, normal pods get 60s, then critical ones (Ceph OSDs
+      # and mons) the last 30s. Talos's defaults, 20s and 10s, barely cover
+      # Postgres, which spends up to 15s waiting for clients before it stops.
+      # Nodes only wait this long for pods that are slow to exit.
+      shutdownGracePeriod: 90s
+      shutdownGracePeriodCriticalPods: 30s
     nodeIP:
         validSubnets:
             - 192.168.254.0/24
