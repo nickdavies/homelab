@@ -1,0 +1,117 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app ups-shutdown
+spec:
+  interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  maxHistory: 2
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+      strategy: rollback
+  uninstall:
+    keepHistory: false
+  values:
+    controllers:
+      *app :
+        annotations:
+          reloader.stakater.com/auto: "true"
+        strategy: Recreate
+        pod:
+          # The workers go down first, so this has to outlive them.
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: node-role.kubernetes.io/control-plane
+                        operator: Exists
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          # The script runs as pid 1 and has nothing to clean up.
+          terminationGracePeriodSeconds: 5
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        containers:
+          app:
+            # talosctl's image has no shell, so the binary comes from an image
+            # volume and busybox runs the script.
+            image:
+              repository: public.ecr.aws/docker/library/busybox
+              tag: 1.38.0-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c
+            command: [/bin/sh, /scripts/watch.sh]
+            env:
+              PATH: /opt/talosctl:/bin:/usr/bin
+              # Logs what it would do. Set to "false" to let it power nodes off.
+              DRY_RUN: "true"
+              NUT_HOST: nut-relay.cluster-util.svc.cluster.local
+              NODES_VIA: 192.168.254.10
+              NODE_SUBNET: 192.168.254.
+              # The Pi is not on the UPS.
+              EXCLUDE_NODE: k8s-node-4
+              MAX_ON_BATTERY: "780"
+              MIN_RUNTIME: "420"
+              MIN_CHARGE: "35"
+            # Nothing listens. The script exits if it can't reach Talos at
+            # startup, so a broken setup shows up as a crashloop.
+            probes:
+              liveness:
+                enabled: false
+              readiness:
+                enabled: false
+              startup:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+    persistence:
+      scripts:
+        type: configMap
+        name: ups-shutdown-scripts
+        globalMounts:
+          - path: /scripts
+            readOnly: true
+      # The hold file.
+      run:
+        type: emptyDir
+        globalMounts:
+          - path: /run/ups
+      talosctl:
+        type: image
+        image:
+          repository: ghcr.io/siderolabs/talosctl
+          tag: v1.14.8@sha256:b57594815969e7dcd4e3bf59b4da39a23902217fdcc6f0cc1924dac17482883f
+        globalMounts:
+          - path: /opt/talosctl
+            readOnly: true
+      # talosctl reads /var/run/secrets/talos.dev/config by default.
+      talosconfig:
+        type: secret
+        name: ups-shutdown-talosconfig
+        globalMounts:
+          - path: /var/run/secrets/talos.dev
+            readOnly: true

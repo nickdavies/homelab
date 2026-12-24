@@ -1,0 +1,38 @@
+---
+# Egress only to DNS, nut-relay (UPS state) and apid. The namespace's
+# default-deny (tuppr/app/networkpolicy.yaml) blocks ingress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ups-shutdown
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ups-shutdown
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cluster-util
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nut-relay
+      ports:
+        - { port: 3493, protocol: TCP }
+    # The `default/talos` Service DNATs to apid on the control-plane nodes, and
+    # the script probes each node's apid to see when it has gone down.
+    - to:
+        - ipBlock: { cidr: 192.168.254.0/24 }
+      ports:
+        - { port: 50000, protocol: TCP }
