@@ -30,11 +30,6 @@ spec:
           image:
             repository: ghcr.io/music-assistant/server
             tag: 2.11.3@sha256:76c2bbd2aad8557a600a68861ab917f5cbe181daf041500a77a3e6481628744c
-          env:
-            # The image has no user for 568, so HOME would be / on a
-            # read-only root.
-            HOME: /data
-            TZ: ${TIMEZONE}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -88,6 +83,17 @@ spec:
               capabilities: { drop: ["ALL"], add: ["NET_ADMIN"] }
         containers:
           app:
+            env:
+              # The image has no user for 568, so HOME would be / on a
+              # read-only root.
+              HOME: /data
+              TZ: ${TIMEZONE}
+              # The YouTube Music provider pip-installs its packages at every
+              # start, with no setting to stop it. Offline, that fails without
+              # downloading anything (two warnings in the log) and it uses the
+              # installed versions: the ytmusic-packages volume below.
+              PYTHONPATH: &ytmusic-packages /opt/ytmusic-packages
+              UV_OFFLINE: "1"
             probes:
               liveness: &probe
                 enabled: true
@@ -104,6 +110,26 @@ spec:
                 memory: 512Mi
               limits:
                 memory: 2Gi
+          # Makes the proof-of-origin tokens YouTube wants with each stream.
+          # Music Assistant's default URL for it is localhost:4416. It has no
+          # login, so it listens on localhost only: the macvlans would expose
+          # it to the LAN. It runs YouTube's own JavaScript, so it gets none
+          # of the pod's volumes.
+          #
+          # Keep it on the version of bgutil-ytdlp-pot-provider in
+          # ytmusic-packages.
+          po-token-server:
+            image:
+              repository: docker.io/brainicism/bgutil-ytdlp-pot-provider
+              tag: 2.0.2@sha256:d7d34108b76e52c7d3b575fe9e797e4bf41c1b2a08f80c5292eff6f851ce8472
+            args: [--host, 127.0.0.1]
+            # Peaked at 243Mi over a few tokens.
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 512Mi
         pod:
           # Players, Spotify Connect and Sendspin all find each other by mDNS,
           # which doesn't cross the pod network. So Music Assistant has its own
@@ -153,15 +179,32 @@ spec:
     persistence:
       data:
         existingClaim: *app
-        globalMounts:
-          - path: /data
+        advancedMounts:
+          music-assistant:
+            pin-settings: &data
+              - path: /data
+            app: *data
       pin-settings:
         type: configMap
         name: music-assistant-pin-settings
-        globalMounts:
-          - path: /opt/pin-settings
-            readOnly: true
+        advancedMounts:
+          music-assistant:
+            pin-settings:
+              - path: /opt/pin-settings
+                readOnly: true
       tmp:
         type: emptyDir
-        globalMounts:
-          - path: /tmp
+        advancedMounts:
+          music-assistant:
+            app:
+              - path: /tmp
+      ytmusic-packages:
+        type: image
+        image:
+          repository: ghcr.io/nickdavies/ytmusic-packages
+          tag: 2026.12.12@sha256:13bdec5d173809911c8af6f5c7f2dcf663ad703093f719050c0fa30572514386
+        advancedMounts:
+          music-assistant:
+            app:
+              - path: *ytmusic-packages
+                readOnly: true
