@@ -147,7 +147,7 @@ spec:
           timeoutSeconds: 5
           failureThreshold: 3
       - name: app
-        image: ghcr.io/home-operations/home-assistant:2026.12.3
+        image: ghcr.io/home-operations/home-assistant:2026.12.4
         livenessProbe:
           exec:
             command:
